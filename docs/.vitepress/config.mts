@@ -12,6 +12,7 @@ const sidebar = {
         { text: 'Agent 到底是什么', link: '/00-foundations/concepts-agent' },
         { text: '工作流 vs Agent：怎么选', link: '/00-foundations/workflow-vs-agent' },
         { text: '本地模型 vs 云端 API', link: '/00-foundations/local-vs-cloud' },
+        { text: '硬件规划：从一台机器开始', link: '/00-foundations/hardware-planning' },
         { text: '环境准备', link: '/00-foundations/env-setup' },
         { text: 'Docker 速成', link: '/00-foundations/docker-primer' },
         { text: '安全基线：第一天就别裸奔', link: '/00-foundations/security-baseline' },

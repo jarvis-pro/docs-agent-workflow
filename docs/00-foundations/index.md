@@ -15,6 +15,7 @@
 | [Agent 到底是什么](/00-foundations/concepts-agent) | Agent 循环、工具调用、自主性等级 | **所有人必看** |
 | [工作流 vs Agent](/00-foundations/workflow-vs-agent) | 什么时候用哪个——本手册最重要的一章 | **所有人必看** |
 | [本地模型 vs 云端 API](/00-foundations/local-vs-cloud) | 取舍矩阵，以及为什么答案通常是"都要" | 所有人 |
+| [硬件规划](/00-foundations/hardware-planning) | 我这台机器能干什么、第二台该买什么 | **动手前先看** |
 | [环境准备](/00-foundations/env-setup) | 终端、包管理器、Node、Python、Git | 环境还没配好的 |
 | [Docker 速成](/00-foundations/docker-primer) | 够用就行的 Docker，为后面所有部署铺路 | 不熟 Docker 的 |
 | [安全基线](/00-foundations/security-baseline) | 从第一天就该有的习惯，别等出事再补 | **所有人必看** |
