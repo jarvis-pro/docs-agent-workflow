@@ -83,11 +83,15 @@ wsl --install
 
 重启后会引导你创建 Ubuntu 用户名和密码。**之后 99% 的操作都在 WSL 的 Ubuntu 终端里做**，按上面的 Linux 那一节继续。
 
-Windows 侧只留两样东西：Docker Desktop（勾选 WSL2 集成）和 Windows Terminal。用 winget 装：
+Windows 侧只留三样东西：Docker Desktop（勾选 WSL2 集成）、Windows Terminal，以及——如果你要跑本地模型——**Ollama 的 Windows 原生版**。用 winget 装前两个：
 
 ```powershell
 winget install Docker.DockerDesktop
 ```
+
+**Ollama 是唯一一个建议留在 Windows 侧的东西**，因为装进 WSL2 要额外配 CUDA passthrough，还会和 Docker 抢 WSL2 的内存配额。理由和连法（Docker 里的服务走 `host.docker.internal:11434`）见 [Ollama · Windows 上该装原生版还是装进 WSL2](/01-local-llm/ollama#windows-上该装原生版-还是装进-wsl2)。
+
+还有一条 **16 GB 内存的机器必做**：WSL2 默认最多吃掉物理内存的 50%，而且用完不主动还给 Windows。用 `.wslconfig` 给它设上限，配法见[硬件规划 · Windows 上的三个具体配置](/00-foundations/hardware-planning#windows-上的三个具体配置)。
 
 ::: danger WSL 里最常见的性能坑
 **项目文件要放在 Linux 文件系统里（`~/projects/...`），不要放在 `/mnt/c/...`。**

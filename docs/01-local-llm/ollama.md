@@ -339,6 +339,43 @@ sudo chown -R ollama:ollama /data/ollama-models
 
 ## 常见问题
 
+### Windows 上该装原生版，还是装进 WSL2？
+
+**装原生版。** 本站其余地方都建议 Windows 用户在 WSL2 里干活（见[环境准备](/00-foundations/env-setup#windows)），**Ollama 是唯一的例外**，两个理由：
+
+| 理由 | 说明 |
+| --- | --- |
+| **GPU 直连** | WSL2 里用 NVIDIA 卡要额外配 CUDA passthrough，多一层出问题的地方。Windows 原生版直接用宿主的驱动 |
+| **不和 Docker 抢内存** | WSL2 有独立的内存配额，Ollama 装进去就要和 n8n / Postgres 那些容器分同一块。16 GB 的机器上这块本来就不宽裕 |
+
+装完之后，**Docker / WSL2 里的服务通过 `host.docker.internal:11434` 访问它**（这个域名在 Docker Desktop 上开箱可用，见 [Docker 速成](/00-foundations/docker-primer#结论二-要连宿主机-用-host-docker-internal)）。
+
+要让容器连得上，Windows 侧的 Ollama 不能只监听 `127.0.0.1`——那是宿主机自己的回环，容器过不来。加一个用户环境变量：
+
+```
+OLLAMA_HOST=0.0.0.0:11434
+```
+
+设完从开始菜单**重新启动 Ollama**（它只在启动时读环境变量，改法见 [Ollama 进阶调优 · 环境变量怎么设](/01-local-llm/ollama-advanced#环境变量怎么设)）。
+
+**`0.0.0.0` 意味着局域网里所有设备都能碰到它。** Ollama 没有内置鉴权，同一个 Wi-Fi 下的任何设备都能调你的模型、也能 `ollama pull` 塞满你的硬盘。在 Windows Defender 防火墙里给 11434 加一条入站规则，**只放行 WSL / Docker 虚拟网卡的网段**，别放行整个专用网络。暴露到公网前必须加反向代理和认证，见[安全基线](/00-foundations/security-baseline)。
+
+还有一条 16 GB 内存的机器必做的：**给 WSL2 设内存上限**。它默认最多吃掉物理内存的 50% 且用完不主动归还，配法见[硬件规划 · Windows 上的三个具体配置](/00-foundations/hardware-planning#windows-上的三个具体配置)。
+
+**这两块各自都有依据，但端到端没在 Windows 上实机跑通**：
+
+- `host.docker.internal` 可用 —— [实测过](/00-foundations/docker-primer#结论二-要连宿主机-用-host-docker-internal)
+- `OLLAMA_HOST=0.0.0.0` 是暴露到网络的正确做法 —— Ollama 官方 FAQ 明确给出了这个变量，并单列了 Windows 上通过「编辑账户环境变量」设置它的步骤
+- Ollama 默认只绑回环，所以容器从 `host.docker.internal` 进来会被拒 —— 这一步是按回环语义推的
+
+连不上时，在容器里跑这条确认卡在哪一层：
+
+```bash
+curl http://host.docker.internal:11434/api/version
+```
+
+拒绝连接 = Ollama 没绑 `0.0.0.0`；超时 = 防火墙拦了。
+
 ### 远程机器访问不到 Ollama
 
 默认只监听 `127.0.0.1:11434`。改绑定地址：

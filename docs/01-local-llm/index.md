@@ -115,8 +115,8 @@ Ollama 会根据显存自动决定默认上下文长度，**显存小于 24 GiB 
 
 | 要准备的 | 说明 | 卡住了看 |
 | --- | --- | --- |
-| **一块能用的加速器** | NVIDIA 独显 / Apple Silicon / AMD（ROCm 或 Vulkan）。纯 CPU 也能跑，但只适合 3B 以下 | [硬件与显存估算](/01-local-llm/hardware) |
-| **足够的磁盘** | 一个 30B 级模型的 Q4 量化约 18～23 GB。留 100 GB 起步 | — |
+| **一块能用的加速器** | NVIDIA 独显 / Apple Silicon / AMD（ROCm 或 Vulkan）。纯 CPU 也能跑，但只适合 3B 以下。**先算清楚自己这块能干什么**，别按最大档准备 | [硬件与显存估算](/01-local-llm/hardware) · [硬件规划](/00-foundations/hardware-planning) |
+| **足够的磁盘** | 按你实际跑得动的档位算：一个 30B 级模型的 Q4 约 18～23 GB，一个 3B 的只要 2 GB。**模型是最容易吃爆磁盘的一项**，定期 `ollama list` 清一遍 | [硬件规划 · 盯住磁盘](/00-foundations/hardware-planning#windows-上的三个具体配置) |
 | **`curl` 与 Python（或 Node）** | 验证接口必备 | [环境准备](/00-foundations/env-setup) |
 | **能连上 Hugging Face / ollama.com** | 国内网络需要自行解决 | — |
 | **（可选）Docker** | LocalAI、vLLM 用容器部署最省事 | [Docker 速成](/00-foundations/docker-primer) |
