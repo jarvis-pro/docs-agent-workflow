@@ -6,6 +6,8 @@
 
 从三台空机器开始，到你能在手机上发一句话、两台机器分头干活、结果汇总回来。全程按阶段走，每个阶段末尾有验收点——**没过验收点别往下走**，否则你会在第 6 阶段调试第 2 阶段的问题。
 
+**只有一台机器也能做完这一章**，怎么合并见下面的[只有一台机器怎么办](#只有一台机器怎么办)。
+
 ## 最终形态
 
 ```
@@ -56,6 +58,33 @@
 
 **故意用两种不同的 worker**，这样你会同时走通 HTTP 派发和 SSH 派发两条路——真实编队里两条路都会用上。
 
+## 只有一台机器怎么办
+
+**三台是这一章的教学形态，不是入场门槛。** 三个角色可以全部压进一台机器，整条链路——注册表、派发、回调、状态机、超时、汇总——**一个环节都不用删**，只是它们跑在同一颗 CPU 上。
+
+| 角色 | 三台版 | 单机简化版 |
+| --- | --- | --- |
+| **中枢** | `hub` 上的 Docker | 同一台机器上的 Docker（n8n + Postgres） |
+| **OpenClaw worker** | `gpu-01`，HTTP 派发 | 本机进程。`workers.endpoint` 写 `http://host.docker.internal:18789`——**不能写 `127.0.0.1`**，那是 n8n 容器自己（见 [Docker 速成 · 要连宿主机](/00-foundations/docker-primer#结论二-要连宿主机-用-host-docker-internal)）。Gateway 相应地不能只绑 loopback，配法见 [3.1 的 `bind` 说明](#3-1-gpu-01-openclaw) |
+| **Claude Code worker** | `mac-01`，SSH 派发 | 本机进程，`ssh localhost` 打回宿主机（**别换成 Execute Command**，理由见本页最后一组常见问题） |
+| **组网** | Tailscale + ACL | **整个阶段 1 跳过** |
+| **公网入口** | Cloudflare Tunnel | **仍然要**——Telegram 的 Approve Within Chat 需要公网 HTTPS |
+
+**单机版失去了什么**
+
+这四条不是"稍微差一点"，是结构性的，值得在动手前先认下来：
+
+- **没有真正的并行。** 两个 worker 抢同一颗 CPU、同一张卡。`max_concurrent` 加起来超过 2，多出来的只是排队，不是吞吐
+- **机器关机就全停。** 定时任务、巡检、Telegram 入口一起消失。这正是[演进路线](/00-foundations/hardware-planning#第四步-演进路线-第二台买什么)把"一台常开的低配中枢"排在第一位、排在买显卡前面的原因
+- **爆炸半径合并了。** 阶段 1 那套 ACL 隔离（worker 之间互不可达）在单机上不存在，一个跑偏的 Agent 能碰到 n8n 的数据卷和另一个 Agent 的 workspace
+- **两条派发路径的差别体会不到。** HTTP 和 SSH 在本机上都是"很快就回来了"，超时、断连、部分失败这些真正需要练的东西，要等拆开才会出现
+
+**什么时候该拆开**
+
+出现下面任意一条：**任务排队等得比跑得久** / **需要它半夜也在跑** / **某个 Agent 不敢和别的东西放一起**。在那之前，单机跑通比多机重要一百倍。第二台该买什么，见[硬件规划 · 演进路线](/00-foundations/hardware-planning#第四步-演进路线-第二台买什么)——答案通常不是显卡。
+
+**但结构还是按多机搭。** endpoint 存在 `workers` 表里而不是硬编码进节点，是这一章唯一一个"现在没用、将来省一天"的设计。单机上那台机器的资源怎么分，见[硬件规划 · 单机起步的资源分配](/00-foundations/hardware-planning#第三步-单机起步的资源分配)。
+
 ## 前置
 
 开始之前确认：
@@ -66,6 +95,8 @@
 - ✅ `gpu-01` 上已经能跑通 [OpenClaw](/05-agent/openclaw-install)（单机）
 - ✅ `mac-01` 上已经能跑通 [Claude Code](/05-agent/claude-code)（单机）
 - ✅ 有 Anthropic 的 **API key**（不是 OAuth 令牌）
+
+**只有一台机器的话**：第一条跳过（不需要 Tailscale），其余照旧，按上面那张对照表替换。
 
 ::: danger 单机没跑通就别开始
 这一章假设你已经能在单台机器上让 Agent 可靠完成你要的那类任务。
@@ -777,9 +808,13 @@ n8n 的节点重试有硬上限：`maxTries` 夹在 **[2,5]**，`waitBetweenTrie
 :::
 
 ::: details 中枢和 worker 想放在同一台机器上
-可以，这是[拓扑 A](/08-fleet/topology)。改动：`endpoint` 写 `http://127.0.0.1:18789`，SSH 换成 Execute Command 节点。
+可以，这是[拓扑 A](/08-fleet/topology)，完整的角色对照表见本页开头的[只有一台机器怎么办](#只有一台机器怎么办)。
 
-**但要注意 n8n 跑在 Docker 里时，Execute Command 是在 n8n 容器内执行的**——容器里没有 Claude Code，也没有你的仓库和凭据。所以即便同机，走 SSH 打回宿主机往往更省事。
+**两个改动都容易写错，说清楚**：
+
+**一、`endpoint` 不能写 `http://127.0.0.1:18789`。** n8n 跑在 Docker 里，容器里的 `127.0.0.1` 是容器自己，那个端口上什么都没有。要写 `http://host.docker.internal:18789`（Linux 上还要给服务加 `extra_hosts`，见 [Docker 速成](/00-foundations/docker-primer#结论二-要连宿主机-用-host-docker-internal)），并且 OpenClaw Gateway 不能只绑 loopback——参见 3.1 那个 `bind` 的 danger 框，**放开绑定的同时必须开 token 认证**。
+
+**二、SSH 别换成 Execute Command 节点。** 同样是容器边界的问题：Execute Command 在 n8n 容器内执行，容器里没有 Claude Code、没有你的仓库、也没有凭据。即便同机，`ssh localhost` 打回宿主机往往更省事，而且和多机版共用同一套节点配置。
 
 而且**把结构按多机来搭**（用 Data Table 存 endpoint，而不是硬编码），将来拆机器时只改一行数据。
 :::
