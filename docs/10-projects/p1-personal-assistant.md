@@ -31,14 +31,20 @@
 
 | 项 | 要求 |
 | --- | --- |
-| **机器** | 一台能 7×24 开着的机器。不跑本地模型的话，2 核 4 GB 的小主机 / NAS / 旧笔记本足够 |
+| **机器** | 一台能 7×24 开着的机器。**Agent 大脑走云端 API**（见下），所以 2 核 4 GB 的小主机 / NAS / 旧笔记本足够，**不需要显卡** |
 | **系统** | Linux 或 macOS。Windows 建议放进 WSL2 |
 | **Docker** | 需要，用来做沙箱（[Docker 速成](/00-foundations/docker-primer)） |
 | **已完成模块** | [模块 0](/00-foundations/) 全部 · [模块 5 · OpenClaw 安装](/05-agent/openclaw-install) · [权限与沙箱](/05-agent/openclaw-security) |
-| **账号** | Telegram 账号一个；模型 API Key 一把（[模块 2](/02-model-api/)），或本机 [Ollama](/01-local-llm/ollama) |
+| **账号** | Telegram 账号一个；**模型 API Key 一把**（[模块 2](/02-model-api/)）。本机 [Ollama](/01-local-llm/ollama) 只适合当 fallback，见下 |
 | **公网** | **不需要**。Telegram 走 long polling，机器只出不进 |
 | **预计耗时** | 2–3 小时（第一次），其中一半时间在调 Skill |
-| **月成本** | 云端模型每天几十次对话大约几美元；全本地则只有电费 |
+| **月成本** | 云端模型每天几十次对话大约几美元 |
+
+**这个项目的大脑该走 API，不该走本地小模型**
+
+架构图里 `model.primary` 指向云端、`model.fallback` 才指向 Ollama，这个顺序是有意的：这一页的核心是**多轮工具调用**——挂 Skill、读文件、移动文件、停下来问你。而[工具调用的可靠性是本地小模型的第一道坎](/01-local-llm/model-selection#选型的唯一硬门槛-工具调用)，8 GB 以下显存能装下的 3～4B 模型在这件事上不稳，表现是"看起来在好好说话，但工具一次都没调对"。
+
+按[硬件规划](/00-foundations/hardware-planning#诚实的结论)的分档：本地跑 Agent 大脑，**16 GB 显存是下限、24 GB 才舒服**。没有这个档位的卡，就老实用 API——每天几十次对话也就几美元，比为此买卡划算得多。
 
 ::: tip 为什么第一个项目选 Telegram 而不是网页
 因为**手机上随时能发**这件事，是这套系统从"玩具"变成"每天用"的分水岭。你不会为了整理下载文件夹专门打开电脑上的一个网页，但你会在等电梯的时候发一句话。
@@ -114,6 +120,8 @@ openclaw doctor
 | --- | --- | --- |
 | primary | 一个中档云端模型 | 日常问答和工具调用够用，便宜 |
 | fallback | 本机 Ollama 上的 8B 左右模型 | 断网/超限时还能查文件、记笔记 |
+
+**8B 需要 8 GB 以上显存**（[显存速查](/01-local-llm/hardware#显存速查表)）。装不下就别硬塞——4 GB 卡上能跑的 3B 模型做 fallback 意义不大，不如把 fallback 填成**第二家云端 API**，同样能挡住"一家挂了"这个最常见的故障。
 
 **验收点**：把网络断开（或故意写错 primary 的 Key），再发一句话，它应该由 fallback 回答，而不是报错。
 
@@ -541,7 +549,7 @@ loginctl enable-linger $USER
 | **接入外部服务** | 日历、邮件、待办 App | [模块 6 · 常用 Server 清单](/06-mcp/servers) |
 | **语音输入** | 通勤时说话比打字快 | [本地多模态与语音](/01-local-llm/multimodal-speech) |
 | **多台机器分工** | 这台常开的只管接收，重活派给有显卡的 | [模块 8](/08-fleet/) → [项目五](/10-projects/p5-agent-fleet) |
-| **换全本地模型** | 资料敏感，一个字节都不出门 | [模块 1](/01-local-llm/) |
+| **换全本地模型** | 资料敏感，一个字节都不出门 | [模块 1](/01-local-llm/)。**先算硬件账**：本地跑 Agent 大脑要 16 GB 显存起，见[硬件规划](/00-foundations/hardware-planning#什么时候该买卡) |
 
 ::: tip 扩展之前先让它稳定跑两周
 这个建议和[模块 8 的第一条冷水](/08-fleet/)是同一个道理：**在还不稳的东西上加复杂度，你会同时调试两层问题。**
